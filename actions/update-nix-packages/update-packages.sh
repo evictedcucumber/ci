@@ -10,7 +10,7 @@ failed=()
 
 warn_failed() {
   echo "::warning::$1: $2"
-  failed+=("$1")
+  [[ " ${failed[*]} " == *" $1 "* ]] || failed+=("$1")
 }
 
 # nix flake check may not cover the package. One with an update.sh may not be a derivation.
