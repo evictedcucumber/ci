@@ -8,5 +8,10 @@ pre-commit:
       glob: "*.nix"
       run: nixfmt --check {staged_files}
     - name: shellcheck
-      glob: "*.sh"
+      glob: "*.{sh,bash,bats}"
       run: shellcheck {staged_files}
+
+pre-push:
+  jobs:
+    - name: tests
+      run: bats --jobs 8 tests

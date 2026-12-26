@@ -68,3 +68,9 @@ Run `nix develop`, or `direnv allow` once, to get the tools and install the git 
 ```bash
 lefthook run pre-commit --all-files
 ```
+
+Run the tests, which need Nix but no network, with:
+
+```bash
+bats --jobs 8 tests
+```

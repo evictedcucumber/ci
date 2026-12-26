@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Usage: nix-update --flake <package>
+# Sets the package to the version in $NEW_VERSIONS/<package>, if there is one. `fail` fails halfway.
+set -euo pipefail
+
+[[ $1 == --flake ]]
+new=$NEW_VERSIONS/$2
+[[ -e $new ]] || exit 0
+cp -- "$new" "pkgs/$2/version"
+if [[ $(<"$new") == fail ]]; then
+  touch "pkgs/$2/leftover"
+  exit 1
+fi

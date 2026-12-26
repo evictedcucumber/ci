@@ -18,9 +18,12 @@
       devShells.x86_64-linux.default = pkgs.mkShell {
         packages = [
           pkgs.actionlint
+          pkgs.bats
           pkgs.lefthook
           pkgs.nixfmt
+          pkgs.parallel # for bats --jobs
           pkgs.shellcheck # actionlint uses it to check `run:` scripts
+          pkgs.yq-go # the tests read the workflows with it
         ];
         shellHook = "lefthook install >/dev/null";
       };
