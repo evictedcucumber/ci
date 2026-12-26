@@ -1,0 +1,21 @@
+name: Update flake inputs
+description: Update flake.lock in the working directory, without committing it. Needs Nix.
+
+outputs:
+  changed:
+    description: "'true' if flake.lock changed"
+    value: ${{ steps.update.outputs.changed }}
+
+runs:
+  using: composite
+  steps:
+    - id: update
+      shell: bash
+      run: |
+        nix flake update
+        status=$(git status --porcelain -- flake.lock)
+        if [[ -n $status ]]; then
+          echo "changed=true" >>"$GITHUB_OUTPUT"
+        else
+          echo "changed=false" >>"$GITHUB_OUTPUT"
+        fi

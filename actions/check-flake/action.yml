@@ -1,0 +1,21 @@
+name: Check flake
+description: Run nix flake check, then build any extra outputs. Needs Nix.
+
+inputs:
+  build:
+    description: Flake outputs to build as well, one per line, such as .#devShells.x86_64-linux.default
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: nix flake check -L
+
+    - if: inputs.build != ''
+      shell: bash
+      env:
+        BUILD: ${{ inputs.build }}
+      run: |
+        mapfile -t outputs < <(sed '/^[[:space:]]*$/d' <<<"$BUILD")
+        nix build --no-link -L -- "${outputs[@]}"

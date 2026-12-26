@@ -1,0 +1,36 @@
+name: Commit and push
+description: >-
+  Commit files as github-actions[bot] and push them to a branch. Does nothing if they are unchanged,
+  and fails if the branch has moved on. Needs contents write permission and the credentials that
+  actions/checkout keeps by default.
+
+inputs:
+  files:
+    description: Files to commit, one per line
+    required: true
+  message:
+    description: Commit message
+    required: true
+  branch:
+    description: Branch to push to
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        FILES: ${{ inputs.files }}
+        MESSAGE: ${{ inputs.message }}
+        BRANCH: ${{ inputs.branch }}
+      run: |
+        mapfile -t files < <(sed '/^[[:space:]]*$/d' <<<"$FILES")
+        git add -- "${files[@]}"
+        if git diff --cached --quiet -- "${files[@]}"; then
+          echo "Nothing to commit"
+          exit 0
+        fi
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git commit -m "$MESSAGE" -- "${files[@]}"
+        git push origin "HEAD:refs/heads/$BRANCH"
