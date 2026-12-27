@@ -19,6 +19,7 @@
         packages = [
           pkgs.actionlint
           pkgs.bats
+          pkgs.just
           pkgs.lefthook
           pkgs.nixfmt
           pkgs.parallel # for bats --jobs

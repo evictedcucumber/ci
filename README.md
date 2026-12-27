@@ -63,14 +63,9 @@ Use these as steps in your own jobs, as `evictedcucumber/ci/actions/<name>@v1`. 
 
 ## Develop
 
-Run `nix develop`, or `direnv allow` once, to get the tools and install the git hooks. Check every file with:
+Run `nix develop`, or `direnv allow` once, to get the tools and install the git hooks. Then:
 
 ```bash
-lefthook run pre-commit --all-files
-```
-
-Run the tests, which need Nix but no network, with:
-
-```bash
-bats --jobs 8 tests
+just check # lint and check the formatting of every file
+just test  # run the tests, which need Nix but no network
 ```

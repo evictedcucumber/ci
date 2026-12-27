@@ -14,4 +14,4 @@ pre-commit:
 pre-push:
   jobs:
     - name: tests
-      run: bats --jobs 8 tests
+      run: just test
