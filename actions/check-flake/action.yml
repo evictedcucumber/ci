@@ -18,4 +18,6 @@ runs:
         BUILD: ${{ inputs.build }}
       run: |
         mapfile -t outputs < <(sed '/^[[:space:]]*$/d' <<<"$BUILD")
-        nix build --no-link -L -- "${outputs[@]}"
+        if [[ ${#outputs[@]} -gt 0 ]]; then
+          nix build --no-link -L -- "${outputs[@]}"
+        fi
