@@ -26,7 +26,7 @@ jobs:
   update:
     permissions:
       contents: write
-    uses: evictedcucumber/ci/.github/workflows/update-flake.yml@main
+    uses: evictedcucumber/ci/.github/workflows/update-flake.yml@v1
     with:
       # Optional: nix flake check doesn't build packages, dev shells or NixOS hosts
       build: |
@@ -42,19 +42,19 @@ jobs:
   inputs:
     permissions:
       contents: write
-    uses: evictedcucumber/ci/.github/workflows/update-flake.yml@main
+    uses: evictedcucumber/ci/.github/workflows/update-flake.yml@v1
 
   packages:
     needs: inputs
     if: ${{ !cancelled() }} # update the packages even if the inputs failed
     permissions:
       contents: write
-    uses: evictedcucumber/ci/.github/workflows/update-nix-packages.yml@main
+    uses: evictedcucumber/ci/.github/workflows/update-nix-packages.yml@v1
 ```
 
 ### Actions
 
-Use these as steps in your own jobs, as `evictedcucumber/ci/actions/<name>@main`. Each `action.yml` lists its inputs.
+Use these as steps in your own jobs, as `evictedcucumber/ci/actions/<name>@v1`. Each `action.yml` lists its inputs.
 
 - `update-flake-inputs`: update `flake.lock` and report whether it changed
 - `check-flake`: run `nix flake check` and build extra outputs

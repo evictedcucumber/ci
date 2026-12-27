@@ -31,7 +31,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
       - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
       - id: update
-        uses: evictedcucumber/ci/actions/update-flake-inputs@main
+        uses: evictedcucumber/ci/actions/update-flake-inputs@v1
       - if: steps.update.outputs.changed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -39,7 +39,7 @@ jobs:
           path: flake.lock
           retention-days: 1
       - if: steps.update.outputs.changed == 'true'
-        uses: evictedcucumber/ci/actions/check-flake@main
+        uses: evictedcucumber/ci/actions/check-flake@v1
         with:
           build: ${{ inputs.build }}
 
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: flake-lock
-      - uses: evictedcucumber/ci/actions/commit-push@main
+      - uses: evictedcucumber/ci/actions/commit-push@v1
         with:
           files: flake.lock
           message: "chore(flake): update inputs"
