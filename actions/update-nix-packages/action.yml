@@ -1,8 +1,8 @@
 name: Update Nix packages
 description: >-
   Update each package in a flake with its own update.sh, or with nix-update if it has none. Makes a
-  local commit per package, and drops the ones that fail nix flake check or don't build. Needs Nix
-  and a flake input named nixpkgs.
+  local commit per package, and drops the ones that fail nix flake check or, for nix-update
+  packages, don't build. Needs Nix and a flake input named nixpkgs.
 
 inputs:
   directory:

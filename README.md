@@ -35,7 +35,7 @@ jobs:
 
 ### Update a flake's packages
 
-`update-nix-packages.yml` updates every package in `pkgs/<name>/`, with its own `update.sh` if it has one and `nix-update` otherwise. It commits each update that passes `nix flake check` and still builds, then fails the run if any package failed. To update the inputs first, call both:
+`update-nix-packages.yml` updates every package in `pkgs/<name>/`, with its own `update.sh` if it has one and `nix-update` otherwise. It commits each update that passes `nix flake check` and, for `nix-update` packages, still builds. Then it fails the run if any package failed. [Its action](actions/update-nix-packages/action.yml) lists what the flake and each `update.sh` need. To update the inputs first, call both:
 
 ```yaml
 jobs:
