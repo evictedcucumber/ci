@@ -66,7 +66,7 @@ update_packages() {
 
   checkout "$BATS_TEST_TMPDIR/push"
   echo '{}' >flake.lock
-  local step='.jobs.push.steps[] | select(.uses == "*/commit-push@main") | .with' args=() name value
+  local step='.jobs.push.steps[] | select(.uses == "*/commit-push@*") | .with' args=() name value
   for name in files message branch; do
     value=$(yq "$step | .$name" "$workflows/update-flake.yml")
     args+=("$name=$(expand "$value")")
@@ -80,7 +80,7 @@ update_packages() {
 own_steps() {
   # shellcheck disable=SC2016 # ${1} is for yq
   yq '.jobs[].steps[] | select(.uses == "evictedcucumber/ci/*")
-    | [.id // "none", (.uses | sub("evictedcucumber/ci/actions/(.*)@main", "${1}")),
+    | [.id // "none", (.uses | sub("evictedcucumber/ci/actions/(.*)@.*", "${1}")),
       (.with // {} | keys | join(","))] | join(" ")' "$1"
 }
 
