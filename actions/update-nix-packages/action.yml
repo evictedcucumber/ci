@@ -1,14 +1,18 @@
 name: Update Nix packages
 description: >-
   Update each package in a flake with its own update.sh, or with nix-update if it has none. Makes a
-  local commit per package, and drops the ones that fail nix flake check or, for nix-update
-  packages, don't build. Needs Nix and a flake input named nixpkgs.
+  local commit per package. Drops an update that fails, changes tracked files outside the package's
+  folder, fails nix flake check or, for nix-update packages, doesn't build. An update, check or build
+  fails after 30 minutes. Runs the updated packages' code, so use it in a job without write access.
+  Needs Nix and a flake input named nixpkgs.
 
 inputs:
   directory:
     description: >-
-      Directory with a folder per package, named after its flake output. An update.sh must be
-      executable and print the new version, or nothing if there is none. It gets curl and jq.
+      Directory with a folder per package, named after its flake output. A package without an
+      update.sh needs a version attribute. An update.sh must be executable and print the new version,
+      or nothing if there is none. It runs from the repo's root and gets curl and jq. Only its changes
+      in the package's folder are kept.
     default: pkgs
 
 outputs:

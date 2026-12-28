@@ -115,19 +115,19 @@ assert_clean() {
   assert_clean
 }
 
-@test "keeps the tracked changes of a failed update.sh, but not its new files" {
+@test "drops all changes of a failed update.sh" {
   update_script pkgs/alpha $'echo 2.0 >pkgs/alpha/version\ntouch pkgs/alpha/leftover\nexit 1'
   run run_action update-nix-packages
   [[ $status -eq 0 ]]
   [[ $output == *"::warning::alpha: update.sh failed"* ]]
 
-  assert_outputs true alpha
+  assert_outputs false alpha
   assert_clean
-  [[ $(<pkgs/alpha/version) == 2.0 ]]
+  [[ $(<pkgs/alpha/version) == 1.0 ]]
   [[ ! -e pkgs/alpha/leftover ]]
 }
 
-@test "lists a package once when its update.sh and its checks both fail" {
+@test "lists a package once when its update.sh fails after a change that fails the checks" {
   update_script pkgs/alpha $'echo unchecked >pkgs/alpha/version\nexit 1'
   run_action update-nix-packages
   assert_outputs false alpha
