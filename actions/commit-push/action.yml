@@ -1,8 +1,8 @@
 name: Commit and push
 description: >-
   Commit files as github-actions[bot] and push them to a branch. Does nothing if they are unchanged,
-  and fails if the branch has moved on. Needs contents write permission and the credentials that
-  actions/checkout keeps by default.
+  and fails if the branch has commits that aren't in the checkout. Needs contents write permission and
+  the credentials that actions/checkout keeps by default.
 
 inputs:
   files:
@@ -14,6 +14,9 @@ inputs:
   branch:
     description: Branch to push to
     required: true
+  expected-head:
+    description: Commit that the branch must still be at. Also stops a push that would restore removed commits.
+    default: ""
 
 runs:
   using: composite
@@ -23,6 +26,7 @@ runs:
         FILES: ${{ inputs.files }}
         MESSAGE: ${{ inputs.message }}
         BRANCH: ${{ inputs.branch }}
+        EXPECTED: ${{ inputs.expected-head }}
       run: |
         mapfile -t files < <(sed '/^[[:space:]]*$/d' <<<"$FILES")
         git add -- "${files[@]}"
@@ -33,4 +37,10 @@ runs:
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
         git commit -m "$MESSAGE" -- "${files[@]}"
-        git push origin "HEAD:refs/heads/$BRANCH"
+        if [[ -n $EXPECTED ]]; then
+          # The lease allows overwriting the expected commit, so make sure the push only adds to it.
+          git merge-base --is-ancestor "$EXPECTED" HEAD
+          git push --force-with-lease="refs/heads/$BRANCH:$EXPECTED" origin "HEAD:refs/heads/$BRANCH"
+        else
+          git push origin "HEAD:refs/heads/$BRANCH"
+        fi
