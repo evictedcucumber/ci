@@ -7,6 +7,10 @@ Common CI/CD steps for my projects, as reusable GitHub Actions.
 
 ## Use
 
+The workflows push updates to the default branch without a review. Passing the checks only shows that an update works, not that it's safe. The push fails if a branch protection rule blocks it, and doesn't start the project's own `on: push` workflows.
+
+An exact version, such as `@v1.0.0`, pins a workflow but not the actions it runs, which always come from the newest `v1`.
+
 ### Update flake inputs
 
 `update-flake.yml` updates `flake.lock`, runs `nix flake check`, and commits the result to the default branch only if the check passes. Add this to a project as `.github/workflows/update.yml`:
@@ -35,7 +39,7 @@ jobs:
 
 ### Update a flake's packages
 
-`update-nix-packages.yml` updates every package in `pkgs/<name>/`, with its own `update.sh` if it has one and `nix-update` otherwise. It commits each update that passes `nix flake check` and, for `nix-update` packages, still builds. Then it fails the run if any package failed. [Its action](actions/update-nix-packages/action.yml) lists what the flake and each `update.sh` need. To update the inputs first, call both:
+`update-nix-packages.yml` updates every package in `pkgs/<name>/`, or in the folder set by its `directory` input, with its own `update.sh` if it has one and `nix-update` otherwise. It commits each update that passes `nix flake check` and, for `nix-update` packages, still builds, and drops one that changes tracked files outside its own folder. Then it fails the run if any package failed. [Its action](actions/update-nix-packages/action.yml) lists what the flake and each `update.sh` need. To update the inputs first, call both:
 
 ```yaml
 jobs:
@@ -56,6 +60,8 @@ jobs:
 
 Use these as steps in your own jobs, as `evictedcucumber/ci/actions/<name>@v1`. Each `action.yml` lists its inputs.
 
+`check-flake` and `update-nix-packages` run code from the updates, and an `update.sh` runs outside the Nix sandbox. Run them in a job with `contents: read` and `persist-credentials: false` on its checkout, and push from a separate job, as [`update-flake.yml`](.github/workflows/update-flake.yml) does.
+
 - `update-flake-inputs`: update `flake.lock` and report whether it changed
 - `check-flake`: run `nix flake check` and build extra outputs
 - `update-nix-packages`: update packages and make a local commit for each one that passes
@@ -63,7 +69,7 @@ Use these as steps in your own jobs, as `evictedcucumber/ci/actions/<name>@v1`. 
 
 ## Develop
 
-Run `nix develop`, or `direnv allow` once, to get the tools and install the git hooks. Then:
+Run `nix develop`, or `direnv allow` once, to get the tools and install the git hooks. The dev shell supports only `x86_64-linux`. Then:
 
 ```bash
 just check # lint and check the formatting of every file
