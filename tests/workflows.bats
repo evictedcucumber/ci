@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
-# Runs the workflows' own steps on a local origin, and checks what actionlint can't: how they use
-# this repo's actions, and that code from an update never runs with write access.
+# Runs the workflows' main scripts on a local origin, and checks what actionlint can't: how they use
+# this repo's actions, and that code from an update never runs with write access. Doesn't cover job
+# conditions, job outputs or artifact names.
 
 setup() {
   load helpers
@@ -31,7 +32,32 @@ update_packages() {
   local path
   path=$(yq '.jobs.update.steps[] | select(.with.name == "package-updates") | .with.path' \
     "$workflows/update-nix-packages.yml")
-  [[ -s $(expand "$path") ]]
+  download update-nix-packages "$(expand "$path")"
+}
+
+# Puts a file where the workflow's push job downloads its artifact.
+# Usage: download <workflow> <file>
+download() {
+  local path
+  path=$(yq '.jobs.push.steps[] | select(.uses == "actions/download-artifact@*") | .with.path' "$workflows/$1.yml")
+  path=$(expand "$path")
+  mkdir -p "$path"
+  cp -- "$2" "$path/"
+}
+
+# Runs update-flake's push job, for a lock file with the given content.
+push_lock() {
+  local ref step='.jobs.push.steps[] | select(.uses == "*/commit-push@*") | .with' args=() name value
+  ref=$(yq '.jobs.push.steps[] | select(.uses == "actions/checkout@*") | .with.ref' "$workflows/update-flake.yml")
+  checkout "$(mktemp -d)" "$(expand "$ref")" || return
+  echo "$1" >"$BATS_TEST_TMPDIR/flake.lock"
+  download update-flake "$BATS_TEST_TMPDIR/flake.lock"
+  run_workflow_step update-flake push "flake.lock" || return
+  while IFS= read -r name; do
+    value=$(yq "$step | .$name" "$workflows/update-flake.yml")
+    args+=("$name=$(expand "$value")")
+  done < <(yq "$step | keys | .[]" "$workflows/update-flake.yml")
+  run_action commit-push "${args[@]}"
 }
 
 @test "update-nix-packages pushes the update job's commits" {
@@ -64,16 +90,17 @@ update_packages() {
   # shellcheck disable=SC2016 # a GitHub expression
   [[ $(expand '${{ steps.commit.outputs.sha }}') == $(origin rev-parse main) ]]
 
-  checkout "$BATS_TEST_TMPDIR/push"
-  echo '{}' >flake.lock
-  local step='.jobs.push.steps[] | select(.uses == "*/commit-push@*") | .with' args=() name value
-  for name in files message branch; do
-    value=$(yq "$step | .$name" "$workflows/update-flake.yml")
-    args+=("$name=$(expand "$value")")
-  done
-  run_action commit-push "${args[@]}"
+  # shellcheck disable=SC2016 # a GitHub expression
+  set_context needs.check.outputs.commit "$(expand '${{ steps.commit.outputs.sha }}')"
+  push_lock '{}'
   [[ $(origin show main:flake.lock) == '{}' ]]
   [[ $(origin log -1 --format=%s main) == "chore(flake): update inputs" ]]
+
+  # The branch has now moved on from the checked commit.
+  run push_lock '{"other": true}'
+  [[ $status -ne 0 ]]
+  [[ $output == *rejected* ]]
+  [[ $(origin show main:flake.lock) == '{}' ]]
 }
 
 # Prints the id, action and inputs of each step that uses one of this repo's actions.

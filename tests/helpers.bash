@@ -13,6 +13,7 @@ isolate() {
   # Git sets these for hooks, and they would point the tests at this repo.
   local var
   for var in $(git rev-parse --local-env-vars); do unset "$var"; done
+  unset XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME
 
   export HOME=$BATS_TEST_TMPDIR/home
   export RUNNER_TEMP=$BATS_TEST_TMPDIR/runner
@@ -47,11 +48,12 @@ create_origin() {
   git clone -q --bare . "$BATS_TEST_TMPDIR/origin"
 }
 
-# Checks out origin's main at a detached HEAD, as actions/checkout does for a commit.
+# Checks out a commit, or origin's main, at a detached HEAD, as actions/checkout does for a commit.
+# Usage: checkout <directory> [<commit>]
 checkout() {
   git clone -q "$BATS_TEST_TMPDIR/origin" "$1"
   cd "$1" || return
-  git checkout -q --detach
+  git checkout -q --detach "${2:-HEAD}"
 }
 
 origin() {
