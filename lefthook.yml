@@ -1,3 +1,5 @@
+assert_lefthook_installed: true
+
 pre-commit:
   parallel: true
   jobs:
@@ -8,8 +10,18 @@ pre-commit:
       glob: "*.nix"
       run: nixfmt --check {staged_files}
     - name: shellcheck
-      glob: "*.{sh,bash,bats}"
+      glob:
+        - "*.{sh,bash,bats}"
+        - "tests/fixture/nixpkgs/*/bin/*"
       run: shellcheck {staged_files}
+    - name: shellcheck actions
+      glob: "actions/*/action.yml"
+      # SC2153: the steps get their uppercase variables from `env:`.
+      run: |
+        for file in {staged_files}; do
+          script=$(yq '.runs.steps[].run // ""' "$file") || exit
+          printf '%s\n' "$script" | shellcheck -s bash -e SC2153 - || exit
+        done
 
 pre-push:
   jobs:

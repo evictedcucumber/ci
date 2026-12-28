@@ -24,7 +24,7 @@
           pkgs.nixfmt
           pkgs.parallel # for bats --jobs
           pkgs.shellcheck # actionlint uses it to check `run:` scripts
-          pkgs.yq-go # the tests read the workflows with it
+          pkgs.yq-go # reads the workflows and actions for the tests and shellcheck
         ];
         shellHook = "lefthook install >/dev/null";
       };
