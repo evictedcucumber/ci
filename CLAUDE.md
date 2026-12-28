@@ -2,7 +2,7 @@
 
 ## Versioning
 
-Releases follow [Semantic Versioning](https://semver.org/) as git tags: a fixed `vMAJOR.MINOR.PATCH` for each release, and a major tag (`v1`) that moves to the newest release of that major version. Projects call this repo with `@v1`.
+Releases follow [Semantic Versioning](https://semver.org/) as git tags: a fixed `vMAJOR.MINOR.PATCH` for each release, and a major tag (`v1`) that moves to the newest release of that major version. Projects call this repo with `@v1`. Calling a workflow at a fixed version doesn't pin its actions, which it always calls by major tag.
 
 The public interface is what callers see: the names, inputs, outputs, defaults, required permissions and behaviour of the workflows in `.github/workflows/` that use `workflow_call`, and of the actions in `actions/`.
 
@@ -19,7 +19,7 @@ Judge the bump from the diff, not only the commit type, and give the commit the 
 
 After committing or merging to `main`, or to a `release/vN` branch (see Backporting):
 
-1. Find the last release of that branch's major version, such as `git tag -l 'v2.*.*' --sort=-v:refname | head -n 1` for v2. If there are no releases at all, the next version is `v1.0.0`.
+1. Find the last release of that branch's major version, such as `git tag -l 'v2.*.*' --sort=-v:refname | head -n 1` for v2. A tag that isn't on GitHub (`git ls-remote --tags origin`) isn't a release: it's left over from a failed push, so have the user undo it as in step 6. If there are no releases at all, the next version is `v1.0.0`.
 2. Review everything in `git diff <last release>..<branch>`. The largest bump wins, applied once: reset the lower numbers to 0, and never bump once per commit.
 3. Report the next version with a one-line reason, or say that no release is needed.
 4. If one is needed, always prompt the user to run the tag and push commands, with the real versions filled in. Never run them yourself, with `git`, `gh` or a script. For `v2.1.0` on `main`:
@@ -32,6 +32,12 @@ After committing or merging to `main`, or to a `release/vN` branch (see Backport
 
    Have the released branch checked out for the push, since the pre-push hook tests the checked-out files.
 5. When the user says they ran them, check that the branch and both tags on GitHub match the local ones.
+6. If the push failed, nothing reached GitHub. Prompt the user to undo the local tags, then fix the cause and start again from step 1:
+
+   ```bash
+   git tag -d v2.1.0 v2
+   git fetch origin tag v2 # skip for a new major version, which has no v2 on GitHub yet
+   ```
 
 Never move or reuse a `vMAJOR.MINOR.PATCH` tag. Fix a bad release with a new patch. For a new major version, change `@v1` to `@v2` in `.github/workflows/` and `README.md` as part of the breaking change, create the new major tag, and leave the old one where it is.
 
