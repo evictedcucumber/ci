@@ -20,11 +20,18 @@
       packages = [
         pkgs.actionlint
         pkgs.alejandra
+        pkgs.bash-language-server
         pkgs.bats
         pkgs.just
+        pkgs.just-lsp
         pkgs.lefthook
+        pkgs.nixd
         pkgs.parallel # for bats --jobs
+        pkgs.rumdl
         pkgs.shellcheck # actionlint uses it to check `run:` scripts
+        pkgs.shfmt
+        pkgs.vscode-langservers-extracted # JSON language server
+        pkgs.yaml-language-server
         pkgs.yq-go # reads the workflows and actions for the tests and shellcheck
       ];
       shellHook = "lefthook install >/dev/null";
