@@ -1,0 +1,16 @@
+name: Update
+
+on:
+  schedule:
+    - cron: "0 7 * * 2" # Tuesdays at 09:00 SAST
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/update-flake.yml
+    with:
+      build: .#devShells.x86_64-linux.default

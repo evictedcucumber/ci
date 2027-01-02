@@ -1,10 +1,22 @@
 #!/usr/bin/env bats
-# Checks what actionlint can't about the workflow files: how they use this repo's actions, and that
-# code from an update never runs with write access.
+# Checks what actionlint can't about the workflow files: that they only run when called, apart from
+# update.yml, how they use this repo's actions, and that code from an update never runs with write access.
 
 setup() {
   load ../helpers
   workflows=$REPO_ROOT/.github/workflows
+}
+
+@test "this repo's only CI/CD is its weekly flake update" {
+  [[ $(yq -o json -I 0 .on "$workflows/update.yml") == '{"schedule":[{"cron":"0 7 * * 2"}]}' ]]
+  [[ $(yq '.jobs[].uses' "$workflows/update.yml") == ./.github/workflows/update-flake.yml ]]
+
+  local workflow
+  for workflow in "$workflows"/*; do
+    [[ $workflow != */update.yml ]] || continue
+    [[ $(yq -o json -I 0 '.on | keys' "$workflow") == '["workflow_call"]' ]]
+  done
+  [[ -z $(find "$REPO_ROOT" -maxdepth 2 \( -name 'dependabot.*' -o -name 'renovate.*' -o -name '.renovaterc*' \)) ]]
 }
 
 # Prints the id, action and inputs of each step that uses one of this repo's actions.
@@ -45,7 +57,7 @@ own_steps() {
 }
 
 @test "other repos' actions are pinned to a commit" {
-  run grep -rhP 'uses: (?!evictedcucumber/ci/)(?!\S+@[0-9a-f]{40} # v)' "$workflows" "$REPO_ROOT/actions"
+  run grep -rhP 'uses: (?!\./)(?!evictedcucumber/ci/)(?!\S+@[0-9a-f]{40} # v)' "$workflows" "$REPO_ROOT/actions"
   [[ $status -eq 1 ]]
 }
 

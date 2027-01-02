@@ -1,5 +1,9 @@
 # ci
 
+## CI/CD of its own
+
+This repo provides CI/CD to other projects. The only CI/CD it runs itself is `update.yml`, which updates its flake with `update-flake.yml` on Tuesdays at 09:00 SAST. Every other workflow in `.github/workflows/` is triggered only by `workflow_call`. Never add another trigger, a workflow that checks, tests or releases this repo, or a dependency update bot. Its checks run locally instead: lefthook runs the linters before a commit and the tests before a push.
+
 ## Tests
 
 Every change in behaviour to a workflow or action needs tests, in [bats](https://bats-core.readthedocs.io/). Run them all with `nix develop -c just test`. They need no network.
