@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
-  load helpers
+  load ../helpers
   isolate
   mkdir "$BATS_TEST_TMPDIR/project"
   cd "$BATS_TEST_TMPDIR/project" || return
@@ -64,4 +64,30 @@ setup() {
   run run_action commit-push files=missing message=update branch=main
   [[ $status -ne 0 ]]
   [[ $output == *"did not match any files"* ]]
+}
+
+@test "pushes when the branch is still at the expected commit" {
+  echo new >a
+  run_action commit-push files=a message=update branch=main expected-head="$(git rev-parse HEAD)"
+  [[ $(origin show main:a) == new ]]
+}
+
+@test "doesn't restore commits removed from the branch since the expected one" {
+  advance_origin
+  checkout "$BATS_TEST_TMPDIR/newer"
+  origin update-ref refs/heads/main main~1
+  echo new >a
+  run run_action commit-push files=a message=update branch=main expected-head="$(git rev-parse HEAD)"
+  [[ $status -ne 0 ]]
+  [[ $output == *rejected* ]]
+  [[ $(origin log --format=%s main) == init ]]
+}
+
+@test "doesn't overwrite an expected commit that isn't in the checkout" {
+  advance_origin
+  git fetch -q origin
+  echo new >a
+  run run_action commit-push files=a message=update branch=main expected-head="$(git rev-parse origin/main)"
+  [[ $status -ne 0 ]]
+  [[ $(origin log -1 --format=%s main) == other ]]
 }

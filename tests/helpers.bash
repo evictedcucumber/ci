@@ -1,6 +1,9 @@
 # Runs the steps of the actions and workflows the way GitHub does, on local repos.
 # shellcheck shell=bash
 
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+export REPO_ROOT
+
 # Values for ${{ }} expressions, by expression.
 declare -gA context=()
 
@@ -33,14 +36,14 @@ commit_all() {
 
 # Creates the fixture project, uncommitted, and enters it.
 create_project() {
-  cp -r "$BATS_TEST_DIRNAME/fixture/project" "$BATS_TEST_TMPDIR/project"
+  cp -r "$REPO_ROOT/tests/fixture/project" "$BATS_TEST_TMPDIR/project"
   cd "$BATS_TEST_TMPDIR/project" || return
   local bash
   bash=$(realpath "$(command -v bash)") || return
   printf '%s' "${bash%/bin/*}" >bash-path
   git init -q
   git add -A
-  nix flake lock --override-input nixpkgs "path:$BATS_TEST_DIRNAME/fixture/nixpkgs"
+  nix flake lock --override-input nixpkgs "path:$REPO_ROOT/tests/fixture/nixpkgs"
   git add flake.lock
 }
 
@@ -116,7 +119,7 @@ run_step() {
 
 # Usage: run_action <name> [<input>=<value>]...
 run_action() {
-  local file=$BATS_TEST_DIRNAME/../actions/$1/action.yml name arg condition count i
+  local file=$REPO_ROOT/actions/$1/action.yml name arg condition count i
   shift
   while IFS= read -r name; do
     set_context "inputs.$name" "$(yq ".inputs.$name.default // \"\"" "$file")"
@@ -138,5 +141,5 @@ run_action() {
 
 # Usage: action_output <action> <output>
 action_output() {
-  expand "$(yq ".outputs.$2.value" "$BATS_TEST_DIRNAME/../actions/$1/action.yml")"
+  expand "$(yq ".outputs.$2.value" "$REPO_ROOT/actions/$1/action.yml")"
 }

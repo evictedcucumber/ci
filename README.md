@@ -95,5 +95,5 @@ Run `nix develop`, or `direnv allow` once, to get the tools and install the git 
 
 ```bash
 just check # lint and check the formatting of every file
-just test  # run the tests, which need Nix but no network
+just test  # run the unit and integration tests, which need Nix but no network
 ```

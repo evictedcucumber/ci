@@ -1,5 +1,14 @@
 # ci
 
+## Tests
+
+Every change in behaviour to a workflow or action needs tests, in [bats](https://bats-core.readthedocs.io/). Run them all with `nix develop -c just test`. They need no network.
+
+- **Unit** (`tests/unit/`): one action on its own, in `<action>.bats`, or what the workflow files declare, in `workflows.bats`.
+- **Integration** (`tests/integration/`): a workflow's scripts and this repo's actions together, from one job to the next, on a local origin.
+
+Run the real steps from the YAML files with the functions in `tests/helpers.bash`, never a copy of their scripts. Cover the failures too, above all the checks that stop a push.
+
 ## Versioning
 
 Releases follow [Semantic Versioning](https://semver.org/) as git tags: a fixed `vMAJOR.MINOR.PATCH` for each release, and a major tag (`v1`) that moves to the newest release of that major version. Projects call this repo with `@v1`. Calling a workflow at a fixed version doesn't pin its actions, which it always calls by major tag.

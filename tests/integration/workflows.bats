@@ -1,12 +1,11 @@
 #!/usr/bin/env bats
-# Runs the workflows' main scripts on a local origin, and checks what actionlint can't: how they use
-# this repo's actions, and that code from an update never runs with write access. Doesn't cover job
-# conditions, job outputs or artifact names.
+# Runs the workflows' main scripts with this repo's actions, from one job to the next, on a local
+# origin. Doesn't cover job conditions, job outputs or artifact names.
 
 setup() {
-  load helpers
+  load ../helpers
   isolate
-  workflows=$BATS_TEST_DIRNAME/../.github/workflows
+  workflows=$REPO_ROOT/.github/workflows
 }
 
 setup_project() {
@@ -22,12 +21,14 @@ run_workflow_step() {
   run_step "$workflows/$1.yml" ".jobs.$2.steps[] | select(.run == \"*$3*\")"
 }
 
-# Runs the update job up to the upload of the bundle.
+# Runs the update job up to the upload of the bundle, with an optional command just before it.
+# Usage: update_packages [<command> [<argument>]...]
 update_packages() {
   setup_project
   echo 2.0 >"$NEW_VERSIONS/alpha"
   run_workflow_step update-nix-packages update "git rev-parse"
   run_action update-nix-packages
+  "$@"
   run_workflow_step update-nix-packages update "git bundle"
   local path
   path=$(yq '.jobs.update.steps[] | select(.with.name == "package-updates") | .with.path' \
@@ -77,6 +78,34 @@ push_lock() {
   [[ $(origin log -1 --format=%s main) == other ]]
 }
 
+change_and_revert_flake() {
+  echo '# changed' >>flake.nix
+  commit_all change
+  git -c user.name=Test -c user.email=test@example.com revert --no-edit HEAD
+}
+
+@test "update-nix-packages doesn't push commits that touch files outside the directory" {
+  update_packages change_and_revert_flake
+  checkout "$BATS_TEST_TMPDIR/push"
+  run run_workflow_step update-nix-packages push "git push"
+  [[ $status -eq 1 ]]
+  [[ $output == *"::error::Not pushed, because the updates change files outside pkgs: flake.nix"* ]]
+  [[ $(origin log --format=%s main) == init ]]
+}
+
+@test "update-nix-packages doesn't push when the directory is empty or the repo's root" {
+  update_packages
+  checkout "$BATS_TEST_TMPDIR/push"
+  local directory
+  for directory in "" . ./; do
+    set_context inputs.directory "$directory"
+    run run_workflow_step update-nix-packages push "git push"
+    [[ $status -eq 1 ]]
+    [[ $output == *"::error::The package directory can't be empty or the repo's root"* ]]
+  done
+  [[ $(origin log --format=%s main) == init ]]
+}
+
 @test "update-nix-packages reports the packages that failed" {
   set_context needs.update.outputs.failed "alpha beta"
   run run_workflow_step update-nix-packages report "::error::"
@@ -101,6 +130,24 @@ push_lock() {
   [[ $status -ne 0 ]]
   [[ $output == *rejected* ]]
   [[ $(origin show main:flake.lock) == '{}' ]]
+}
+
+@test "update-flake rejects an artifact without a regular lock file" {
+  setup_project
+  echo '{}' >"$BATS_TEST_TMPDIR/flake.lock"
+  download update-flake "$BATS_TEST_TMPDIR/flake.lock"
+  local lock=$RUNNER_TEMP/flake-lock/flake.lock
+
+  ln -sf "$BATS_TEST_TMPDIR/flake.lock" "$lock"
+  run run_workflow_step update-flake push "flake.lock"
+  [[ $status -eq 1 ]]
+  [[ $output == "::error::The artifact has no regular flake.lock" ]]
+
+  rm "$lock"
+  run run_workflow_step update-flake push "flake.lock"
+  [[ $status -eq 1 ]]
+  [[ $output == "::error::The artifact has no regular flake.lock" ]]
+  [[ -z $(git status --porcelain) ]]
 }
 
 # Runs check's command, or its default one, in the fixture project.
@@ -135,61 +182,4 @@ run_check() {
     [[ $output == *"fixture just: lint"* ]]
     [[ $output != *continued* ]]
   done
-}
-
-# Prints the id, action and inputs of each step that uses one of this repo's actions.
-own_steps() {
-  # shellcheck disable=SC2016 # ${1} is for yq
-  yq '.jobs[].steps[] | select(.uses == "evictedcucumber/ci/*")
-    | [.id // "none", (.uses | sub("evictedcucumber/ci/actions/(.*)@.*", "${1}")),
-      (.with // {} | keys | join(","))] | join(" ")' "$1"
-}
-
-@test "workflows give this repo's actions the inputs they declare" {
-  local workflow action file given known required count=0
-  for workflow in "$workflows"/*.yml; do
-    while read -r _ action given; do
-      count=$((count + 1))
-      file=$BATS_TEST_DIRNAME/../actions/$action/action.yml
-      known=$(yq '.inputs // {} | keys | .[]' "$file" | sort)
-      required=$(yq '.inputs // {} | to_entries | .[] | select(.value.required) | .key' "$file" | sort)
-      given=$(tr , '\n' <<<"$given" | sort)
-      [[ -z $(comm -23 <(echo "$given") <(echo "$known")) ]]
-      [[ -z $(comm -23 <(echo "$required") <(echo "$given")) ]]
-    done < <(own_steps "$workflow")
-  done
-  [[ $count -gt 0 ]]
-}
-
-@test "workflows read only outputs that this repo's actions declare" {
-  local workflow id action output count=0
-  for workflow in "$workflows"/*.yml; do
-    while read -r id action _; do
-      while IFS= read -r output; do
-        count=$((count + 1))
-        yq -e ".outputs | has(\"$output\")" "$BATS_TEST_DIRNAME/../actions/$action/action.yml"
-      done < <(grep -oP "steps\.$id\.outputs\.\K[\w-]+" "$workflow" | sort -u)
-    done < <(own_steps "$workflow")
-  done
-  [[ $count -gt 0 ]]
-}
-
-@test "other repos' actions are pinned to a commit" {
-  run grep -rhP 'uses: (?!evictedcucumber/ci/)(?!\S+@[0-9a-f]{40} # v)' "$workflows" "$BATS_TEST_DIRNAME/../actions"
-  [[ $status -eq 1 ]]
-}
-
-@test "jobs that run Nix can't write to the repo" {
-  local workflow job count=0
-  for workflow in "$workflows"/*.yml; do
-    [[ $(yq -o json -I 0 .permissions "$workflow") == '{"contents":"read"}' ]]
-    while IFS= read -r job; do
-      count=$((count + 1))
-      [[ $(yq ".jobs.$job.permissions" "$workflow") == null ]]
-      [[ $(yq ".jobs.$job.steps[] | select(.uses == \"actions/checkout@*\")
-        | .with.persist-credentials" "$workflow") == false ]]
-    done < <(yq '.jobs | to_entries | .[]
-      | select(.value.steps[] | .uses == "cachix/install-nix-action@*") | .key' "$workflow")
-  done
-  [[ $count -gt 0 ]]
 }

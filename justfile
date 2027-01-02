@@ -9,6 +9,6 @@ default:
 check:
     lefthook run pre-commit --all-files
 
-# Run the tests, which need Nix but no network
+# Run the unit and integration tests, which need Nix but no network
 test:
-    bats --jobs 8 tests
+    bats --jobs 8 --recursive tests

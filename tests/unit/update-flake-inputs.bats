@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
-  load helpers
+  load ../helpers
   isolate
   mkdir "$BATS_TEST_TMPDIR"/{dep,project}
   cd "$BATS_TEST_TMPDIR/project" || return

@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
-  load helpers
+  load ../helpers
   isolate
   create_project
   commit_all init
@@ -149,4 +149,34 @@ assert_clean() {
   touch empty/file
   run_action update-nix-packages directory=empty
   assert_outputs false ""
+}
+
+@test "fails when the directory is missing, empty or the filesystem's root" {
+  local directory
+  for directory in missing "" /; do
+    run run_action update-nix-packages directory="$directory"
+    [[ $status -eq 1 ]]
+    [[ $output == "::error::No package directory at '$directory'" ]]
+  done
+}
+
+@test "drops an update that changes files outside its package, even in its own commit" {
+  update_script pkgs/alpha $'echo 2.0 >pkgs/alpha/version\necho 2.0 >pkgs/beta/version'
+  update_script pkgs/beta $'echo "# changed" >>flake.nix\ngit commit -qam sneaky'
+  local start
+  start=$(git rev-parse HEAD)
+  run run_action update-nix-packages
+  [[ $status -eq 0 ]]
+  [[ $output == *"::warning::alpha: dropped the update because it changed files outside pkgs/alpha"* ]]
+  [[ $output == *"::warning::beta: dropped the update because it changed files outside pkgs/beta"* ]]
+
+  assert_outputs false "alpha beta"
+  assert_clean
+  [[ $(git rev-parse HEAD) == "$start" ]]
+}
+
+@test "removes characters from the version that could mean something in a commit message" {
+  update_script pkgs/alpha $'echo 2.0 >pkgs/alpha/version\necho "2.0 fixes #1 @user"'
+  run_action update-nix-packages
+  [[ $(git log -1 --format=%s) == "chore(alpha): update to 2.0 fixes 1 user" ]]
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
-  load helpers
+  load ../helpers
   isolate
   create_project
 }
