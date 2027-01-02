@@ -24,6 +24,7 @@
       legacyPackages.x86_64-linux = {
         curl = mkTool "curl";
         jq = mkTool "jq";
+        just = mkTool "just";
         nix = "nix";
         nixVersions.nix_2_34 = "nix_2_34";
         nix-update.override =

@@ -35,6 +35,9 @@ commit_all() {
 create_project() {
   cp -r "$BATS_TEST_DIRNAME/fixture/project" "$BATS_TEST_TMPDIR/project"
   cd "$BATS_TEST_TMPDIR/project" || return
+  local bash
+  bash=$(realpath "$(command -v bash)") || return
+  printf '%s' "${bash%/bin/*}" >bash-path
   git init -q
   git add -A
   nix flake lock --override-input nixpkgs "path:$BATS_TEST_DIRNAME/fixture/nixpkgs"

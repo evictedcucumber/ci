@@ -1,0 +1,26 @@
+name: Check
+
+on:
+  workflow_call:
+    inputs:
+      command:
+        description: Bash command to run in the flake's default dev shell
+        type: string
+        default: just check
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs pull request code, so it only gets a read-only token, and no secrets or caches.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+      - env:
+          COMMAND: ${{ inputs.command }}
+        run: nix develop -c bash -euo pipefail -c "$COMMAND"

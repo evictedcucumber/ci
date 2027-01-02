@@ -103,6 +103,40 @@ push_lock() {
   [[ $(origin show main:flake.lock) == '{}' ]]
 }
 
+# Runs check's command, or its default one, in the fixture project.
+# Usage: run_check [<command>]
+run_check() {
+  local default
+  default=$(yq .on.workflow_call.inputs.command.default "$workflows/check.yml")
+  set_context inputs.command "${1-$default}"
+  run_workflow_step check check "nix develop"
+}
+
+@test "check runs just check in the dev shell by default" {
+  create_project
+  run run_check
+  [[ $status -eq 0 ]]
+  [[ $output == *"fixture just: check"* ]]
+}
+
+@test "check runs a custom command in the dev shell" {
+  create_project
+  run run_check 'just lint "a  b" | sed s/lint/piped/'
+  [[ $status -eq 0 ]]
+  [[ $output == *"fixture just: piped a  b"* ]]
+}
+
+@test "check fails when any part of the command fails" {
+  create_project
+  local command
+  for command in 'just lint; false' $'just lint; false\necho continued' 'just lint; false | cat; echo continued'; do
+    run run_check "$command"
+    [[ $status -ne 0 ]]
+    [[ $output == *"fixture just: lint"* ]]
+    [[ $output != *continued* ]]
+  done
+}
+
 # Prints the id, action and inputs of each step that uses one of this repo's actions.
 own_steps() {
   # shellcheck disable=SC2016 # ${1} is for yq

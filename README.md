@@ -7,9 +7,31 @@ Common CI/CD steps for my projects, as reusable GitHub Actions.
 
 ## Use
 
-The workflows push updates to the default branch without a review. Passing the checks only shows that an update works, not that it's safe. The push fails if a branch protection rule blocks it, and doesn't start the project's own `on: push` workflows.
+The update workflows push to the default branch without a review. Passing the checks only shows that an update works, not that it's safe. The push fails if a branch protection rule blocks it, and doesn't start the project's own `on: push` workflows.
 
 An exact version, such as `@v1.0.0`, pins a workflow but not the actions it runs, which always come from the newest `v1`.
+
+### Check a project
+
+`check.yml` runs a command in the default dev shell of the project's flake, and fails if any part of the command does. Add this to a project as `.github/workflows/ci.yml`:
+
+```yaml
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: evictedcucumber/ci/.github/workflows/check.yml@v1
+    with:
+      command: just check # optional, this is the default
+```
 
 ### Update flake inputs
 
